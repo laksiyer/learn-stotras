@@ -1,0 +1,9 @@
+Learn Stotras — reading mode 0.1
+Copy reader.html, reader.css, reader.js and index.html into the repository root.
+Only index.html is replaced; its sole change is a link to reader.html.
+Do not delete or replace stotras/, audio/, .git, or any other files.
+Test via GitHub Pages or a local server (python -m http.server 8000 from the repository root, then http://localhost:8000/reader.html).
+Current data: Gita chapter 1 only; Vishnu Sahasranama all 180 existing entries.
+No Sanskrit wording has been deliberately changed. Reader inserts whitespace/line breaks at single dandas.
+Krishna is a local installed-font option; no font file included. Fallback to available system fonts.
+No audio functionality has been added to this reader; the existing practice and recorder remain unchanged.
