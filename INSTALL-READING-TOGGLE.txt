@@ -1,0 +1,1 @@
+Extract into the learn-stotras repository after installing v0.3a and v0.3b. Replace matching reader files. Refresh with Ctrl+F5. No data or audio files are included or changed.

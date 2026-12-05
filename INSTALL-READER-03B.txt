@@ -1,0 +1,23 @@
+Learn Stotras v0.3b — local Gita import review build
+
+1. Extract into the existing learn-stotras folder after v0.3a.
+2. Double-click Import-Gita-Text.bat with internet access. Python fetches only
+   the Sanskrit verse field from https://raw.githubusercontent.com/gita/gita/main/data/verse.json
+   (repository gita/gita, Unlicense). The script checks chapter and verse counts
+   and writes stotras/bhagavad-gita/data/reader-verses.json only after validation.
+3. Double-click Start-Learn-Stotras.bat, open /gita/ and refresh with Ctrl+F5.
+4. Review imported readings before publishing. Commit reader-verses.json as well
+   as the code after review. It will then be available without network downloads.
+
+The 700-verse numbering excludes the additional opening Arjuna verse in chapter
+13, and renumbers the remaining 34 verses there. Chapter 1 is retained from
+our original repository. Traditional-style colophons for chapters 2–18 are
+constructed from the existing chapter titles; review them against your edition.
+The remote source contains potential transcription errors and has not been
+collated. It is a draft source, not a critical edition. Only BG 2.47 and 4.7
+have sample Sulabha readings, displayed if the imported text matches exactly
+apart from whitespace and punctuation. Other verses retain the traditional text.
+No audio or practice files are changed. The new chapters are reader-only.
+Print/PDF supports current section or complete available text. Browser rendering
+and actual network import are not tested here. The importer was tested against
+a synthetic structural fixture; no synthetic verses are included in this ZIP.
