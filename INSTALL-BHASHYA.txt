@@ -1,0 +1,6 @@
+Learn Stotras - library and commentary pilot
+Extract into repository root after VS-grammar-expansion.zip. Replace matching files.
+Open library.html locally and refresh Ctrl+F5. No scripts or external CSS are needed for library content.
+Optional: run Make-Library-Home.bat ONCE to preserve the current index.html as practice.html and copy the library to index.html. Existing index.html?stotra=... links redirect to practice.html. If practice.html already exists the script makes no changes. Check both pages before commit. Do not run if your index is already the library.
+On the VS reader, click Shankara Bhashya (Devanagari toolbar label). Each of the 107 main stotra verses gets a collapsible commentary source link (Pramana, epic numbering = stotra number + 13). Local English name-wise draft summaries and selected Sanskrit excerpts are provided for verses 1-4 and 25 only; not complete translations or scan-collated Sanskrit. Other verses link to source only. Source: https://indike.org/pramana/in.sampradaya.vaisnava.stotra.namastotra.sahasranama!sankaracarya (Vani Vilas edition, vol. 13). No existing text or audio changes.
+Test library, practice, reader and grammar before pushing. If public library is still absent, verify library.html is committed and GitHub Pages is publishing the correct branch.
