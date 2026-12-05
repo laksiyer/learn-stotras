@@ -1,0 +1,8 @@
+Viṣṇusahasranāma — study edition, review build
+Install over the existing VS-study-lookup / grammar-pilot update.
+1. Extract into the learn-stotras repository root (not a new nested folder).
+2. Replace matching grammar/reader-grammar.js and grammar/reader-grammar.css.
+3. Keep existing grammar/annotations.json and all Sanskrit, audio and practice data.
+4. Start the local viewer, refresh with Ctrl+F5, open the VS reader, enable व्याकरणदीपिका.
+5. Expand a verse; select a name to see a brief English gloss and available grammar. Expand कोशार्थः for external lookup. Introductory and concluding entries have a collapsible तात्पर्यम्.
+No external libraries, dictionary databases, runtime API calls or audio are bundled. External dictionary and grammar websites open only on click. Study data loads when grammar is enabled. All study content is hidden in print and focus mode.
