@@ -1,0 +1,4 @@
+Extract into learn-stotras, after grammar pilot and Version 0.3a/0.3b.
+Replace grammar/reader-grammar.js and grammar/reader-grammar.css. No text or audio changed.
+Refresh Ctrl+F5. Open VS, click grammar toggle, expand a verse panel.
+All 180 reading-edition IDs are eligible for text-segment dictionary lookup; this is NOT full morphological segmentation or completed grammar. Existing curated analysis remains unchanged. Kosha links use editable headwords; Ambuda opens a search page. No external dictionary content is cached. Network needed for external lookup.
