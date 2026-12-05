@@ -1,0 +1,3 @@
+Extract into learn-stotras after VS-study-edition.zip. Refresh Ctrl+F5.
+All 1008 existing main-stotra study units have a gloss, preliminary grammatical-form information and proposed lookup headword(s). These are not a verified thousand-name enumeration or complete derivations. The duplicate raw lookup row is hidden for main-stotra entries; raw lookup remains for other passages. Verse 25 has individually authored explanations. No recitation text or audio changed.
+Verse 25 comparison source: https://www.swami-krishnananda.org/vishnu/vishnu_1.html ; https://kirtimukha.com/chinnamma/sahasra/sloka25.html
