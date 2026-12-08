@@ -93,6 +93,10 @@ let stotra = null;      // current stotra.json
 let verses = [];        // current verses.json
 let current = null;     // current verse object
 let stopRequested = false;
+let runGeneration = 0;
+let running = false;
+const pendingAudio = new WeakMap();
+const parayanaBtn = $("parayanaBtn");
 let chapters = [];         // e.g., [{ id: "1", title: "1. अर्जुनविषादयोगः" }, ...]
 let chapterVerses = [];    // filtered verses for currently selected chapter
 let currentChapterId = ""; // "1", "2", ...
@@ -234,6 +238,7 @@ function playWith(audioEl, src) {
   return new Promise((resolve) => {
     if (!src) return resolve();
 
+    pendingAudio.get(audioEl)?.();
     audioEl.pause();
     audioEl.currentTime = 0;
 
@@ -250,14 +255,17 @@ function playWith(audioEl, src) {
     const cleanup = () => {
       audioEl.removeEventListener("ended", onEnd);
       audioEl.removeEventListener("error", onErr);
+      if (pendingAudio.get(audioEl) === cancel) pendingAudio.delete(audioEl);
     };
-    const onEnd = () => { cleanup(); resolve(); };
-    const onErr = () => { cleanup(); resolve(); };
+    const onEnd = () => { cleanup(); resolve(true); };
+    const onErr = () => { cleanup(); resolve(false); };
+    const cancel = () => { cleanup(); resolve(false); };
+    pendingAudio.set(audioEl, cancel);
 
     audioEl.addEventListener("ended", onEnd);
     audioEl.addEventListener("error", onErr);
 
-    audioEl.play().catch(() => { cleanup(); resolve(); });
+    audioEl.play().catch(onErr);
   });
 }
 
@@ -306,7 +314,10 @@ function parsePracticeSet(str) {
   return out;
 }
 function resolvePracticeSetToVerseIds(set, versesArr) {
-  if (!set) return versesArr.map(v => v.id);
+  if (!set) {
+    const start = versesArr.findIndex(v => v.id === current?.id);
+    return versesArr.slice(Math.max(0, start)).map(v => v.id);
+  }
 
   const numericOnly = [...set].every(x => /^\d+$/.test(x));
   if (numericOnly) {
@@ -315,13 +326,13 @@ function resolvePracticeSetToVerseIds(set, versesArr) {
       const i = Number(x);
       if (i >= 1 && i <= versesArr.length) ids.push(versesArr[i - 1].id);
     }
-    return ids.length ? ids : versesArr.map(v => v.id);
+    return ids;
   }
 
   const byId = new Set(versesArr.map(v => v.id));
   const ids = [];
   for (const x of set) if (byId.has(x)) ids.push(x);
-  return ids.length ? ids : versesArr.map(v => v.id);
+  return ids;
 }
 
 // ---------------- Practice counting ----------------
@@ -331,10 +342,10 @@ function computeTotalPlaysForVerse(v) {
   const nFull   = Number(repFull.value);
 
   const mode = (v.mode || "normal");
-  if (mode === "full_only") return nSingle;
+  if (mode === "full_only") return v.audio?.full ? nSingle + nFull : 0;
 
   const splitSingles = !!v.needsSplitPractice;
-  const singlesUnits = splitSingles ? 2 : 4;
+  const singlesUnits = (splitSingles ? ["p12", "p34"] : ["p1", "p2", "p3", "p4"]).filter(k => v.audio?.[k]).length;
   const singlesPlays = singlesUnits * nSingle;
 
   const hasP12 = !!(v.audio?.p12);
@@ -342,7 +353,7 @@ function computeTotalPlaysForVerse(v) {
   const pairUnits = (hasP12 ? 1 : 0) + (hasP34 ? 1 : 0);
   const pairPlays = pairUnits * nPairs;
 
-  return singlesPlays + pairPlays + nFull;
+  return singlesPlays + pairPlays + (v.audio?.full ? nFull : 0);
 }
 
 function updateTotalPlaysForRun() {
@@ -404,15 +415,22 @@ function populateVerseDropdown() {
 
 
 function selectVerseByIndex(idx) {
-  if (!verses.length) return;
-  const i = Math.max(0, Math.min(idx, verses.length - 1));
-  verseSelect.selectedIndex = i;
-  loadVerse(verses[i]);
+  const list = chapterVerses.length ? chapterVerses : verses;
+  if (!list.length) return;
+  return selectVerseById(list[Math.max(0, Math.min(idx, list.length - 1))].id);
 }
 
 function selectVerseById(id) {
-  const idx = verses.findIndex(v => v.id === id);
-  if (idx >= 0) selectVerseByIndex(idx);
+  const v = verses.find(v => v.id === id);
+  if (!v) return;
+  if (String(v.chapter) !== currentChapterId) {
+    currentChapterId = String(v.chapter);
+    chapterVerses = verses.filter(x => String(x.chapter) === currentChapterId);
+    populateChapterDropdown();
+    populateVerseDropdown();
+  }
+  verseSelect.value = id;
+  return loadVerse(v);
 }
 
 // ---------------- Verse load ----------------
@@ -447,9 +465,10 @@ document.body.classList.toggle("pair-only", !hasSingles && hasPairs);
   playFull.disabled = (!current.audio?.full);
 
   updateTotalPlaysForRun();
-  setStatus("Ready.");
+  if (!running) setStatus("Ready.");
 
   await refreshCompareUI();
+  if (running) setRunControls(true);
 }
 
 // ---------------- Practice run ----------------
@@ -460,67 +479,77 @@ function getSinglesKeysForVerse(v) {
   return ["p1", "p2", "p3", "p4"];
 }
 
-async function runPracticeForVerse(v) {
-  const singles = getSinglesKeysForVerse(v);
-
-  for (const key of singles) {
-    const src = (key === "full") ? audioFor("full") : audioFor(key);
-    if (!src) continue;
-
-    for (let i = 0; i < Number(repSingle.value); i++) {
-      if (stopRequested) return;
-      await playSrc(src);
-    }
+async function runPracticeForVerse(v, token, parayana) {
+  const active = () => token === runGeneration && !stopRequested;
+  const play = async (key) => {
+    if (!active()) return;
+    const src = audioFor(key);
+    if (!src) return;
+    const ok = await playSrc(src);
+    if (!ok && active()) throw new Error(`Audio unavailable: ${v.title || v.id} (${key})`);
+  };
+  if (parayana) {
+    if (!v.audio?.full) throw new Error(`Full recording missing: ${v.title || v.id}`);
+    await play("full");
+    return;
   }
-
+  for (const key of getSinglesKeysForVerse(v)) {
+    for (let i = 0; i < Number(repSingle.value) && active(); i++) await play(key);
+  }
   if ((v.mode || "normal") !== "full_only") {
-    for (let i = 0; i < Number(repPairs.value); i++) {
-      if (stopRequested) return;
-      const src12 = audioFor("p12");
-      if (src12) await playSrc(src12);
-      const src34 = audioFor("p34");
-      if (src34) await playSrc(src34);
+    for (let i = 0; i < Number(repPairs.value) && active(); i++) {
+      await play("p12");
+      await play("p34");
     }
   }
-
-  for (let i = 0; i < Number(repFull.value); i++) {
-    if (stopRequested) return;
-    const src = audioFor("full");
-    if (src) await playSrc(src);
-  }
+  for (let i = 0; i < Number(repFull.value) && active(); i++) await play("full");
 }
 
-async function startPracticeRun() {
-  stopRequested = false;
-  if (startBtn) startBtn.disabled = true;
-  if (stopBtn) stopBtn.disabled = false;
-
-  const set = parsePracticeSet(practiceSet.value);
-  const ids = resolvePracticeSetToVerseIds(set, verses);
-
-  setStatus("Starting…");
-
-  for (const id of ids) {
-    if (stopRequested) break;
-    const v = verses.find(x => x.id === id);
-    if (!v) continue;
-    selectVerseById(id);
-    setStatus(`Practicing: ${v.title || v.id}`);
-    await runPracticeForVerse(v);
+function setRunControls(active) {
+  running = active;
+  for (const el of [startBtn, parayanaBtn, stotraSelect, $("chapterSelect"), verseSelect, prevVerse, nextVerse, practiceSet, applySet, clearSet, playP1, playP2, playP3, playP4, playP12, playP34, playFull, compareAB, recMine]) {
+    if (el) el.disabled = active;
   }
+  stopBtn.disabled = !active;
+}
 
-  if (stopBtn) stopBtn.disabled = true;
-  if (startBtn) startBtn.disabled = false;
-  setStatus(stopRequested ? "Stopped." : "Done.");
+async function startPracticeRun(parayana = false) {
+  if (running) return;
+  const ids = parayana === true ? verses.map(v => v.id) : resolvePracticeSetToVerseIds(parsePracticeSet(practiceSet.value), verses);
+  if (!ids.length) { setStatus("No matching verses in practice set."); return; }
+  const token = ++runGeneration;
+  stopRequested = false;
+  setRunControls(true);
+  let result = "Done.";
+  try {
+    for (const id of ids) {
+      if (token !== runGeneration) return;
+      const v = verses.find(x => x.id === id);
+      if (!v) continue;
+      await selectVerseById(id);
+      if (token !== runGeneration) return;
+      setRunControls(true);
+      setStatus(`${parayana === true ? "Pārāyaṇam" : "Practicing"}: ${v.title || v.id}`);
+      await runPracticeForVerse(v, token, parayana === true);
+    }
+  } catch (e) { result = e.message; }
+  finally {
+    if (token === runGeneration) {
+      setRunControls(false);
+      if (current) await loadVerse(current);
+      if (token === runGeneration) setStatus(result);
+    }
+  }
 }
 
 function stopPracticeRun() {
+  const token = ++runGeneration;
   stopRequested = true;
+  pendingAudio.get(player)?.();
   player.pause();
   player.currentTime = 0;
-  if (stopBtn) stopBtn.disabled = true;
-  if (startBtn) startBtn.disabled = false;
-  setStatus("Stopping…");
+  setRunControls(false);
+  if (current) loadVerse(current).then(() => { if (token === runGeneration) setStatus("Stopped."); });
 }
 
 // =====================================================================
@@ -923,7 +952,7 @@ await loadStotra(initial);
 
   applySet.addEventListener("click", () => {
     const set = parsePracticeSet(practiceSet.value);
-    setIndicator.textContent = set ? "Practice set applied." : "";
+    setIndicator.textContent = set ? (resolvePracticeSetToVerseIds(set, verses).length ? "Practice set applied (overrides selected verse)." : "No matching verses.") : "";
     updateTotalPlaysForRun();
   });
 
@@ -933,6 +962,7 @@ await loadStotra(initial);
     updateTotalPlaysForRun();
   });
 
+  practiceSet.addEventListener("input", updateTotalPlaysForRun);
   repSingle.addEventListener("input", () => { updateBadges(); updateTotalPlaysForRun(); });
   repPairs.addEventListener("input", () => { updateBadges(); updateTotalPlaysForRun(); });
   repFull.addEventListener("input", () => { updateBadges(); updateTotalPlaysForRun(); });
@@ -940,7 +970,15 @@ await loadStotra(initial);
 
   usePractice.addEventListener("change", () => { if (current) loadVerse(current); });
 
-  startBtn.addEventListener("click", startPracticeRun);
+  startBtn.addEventListener("click", () => startPracticeRun(false));
+  parayanaBtn?.addEventListener("click", () => startPracticeRun(true));
+  stopBtn.disabled = true;
+  $("chapterSelect")?.addEventListener("change", () => {
+    currentChapterId = $("chapterSelect").value;
+    chapterVerses = verses.filter(v => String(v.chapter) === currentChapterId);
+    populateVerseDropdown();
+    selectVerseByIndex(0);
+  });
   stopBtn.addEventListener("click", stopPracticeRun);
 
   playP1.addEventListener("click", async () => await playSrc(audioFor("p1")));

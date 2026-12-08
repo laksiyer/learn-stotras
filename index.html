@@ -85,7 +85,7 @@
         <div class="controlBlock">
         <div class="controlRow">
           <label for="practiceSet">Practice set (optional)</label>
-          <input id="practiceSet" class="input" placeholder="e.g. 1-10, 12, 18-20 or 1,7,8" />
+          <input id="practiceSet" class="input" placeholder="e.g. 1-10, 12, 18-20 or 1,7,8" title="Blank: start at selected verse. Numbers are positions in the complete text." />
         </div>
 
         <div class="controlRow tight">
@@ -144,6 +144,9 @@
       <div class="actions">
         <button id="startBtn" class="btn primary">Start Practice</button>
         <button id="stopBtn" class="btn">Stop</button>
+      </div>
+      <div class="actions">
+        <button id="parayanaBtn" class="btn">सम्पूर्णपारायणम् / Play all once</button>
       </div>
     </section>
 
@@ -211,7 +214,7 @@
     </section>
   </main>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=20261208-playback1"></script>
 
   <footer class="footer">
     Created by Samskritabharati, USA
