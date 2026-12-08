@@ -91,6 +91,10 @@ const forcedStotra = params.get("stotra");
 let stotraIndex = null; // stotras/index.json
 let stotra = null;      // current stotra.json
 let verses = [];        // current verses.json
+let readingEdition = {};
+let displaySegment = "full";
+let displayParayana = false;
+let displayGeneration = 0;
 let current = null;     // current verse object
 let stopRequested = false;
 let runGeneration = 0;
@@ -369,35 +373,45 @@ function updateTotalPlaysForRun() {
 }
 
 // ---------------- Verse rendering ----------------
+// Display only the segment being heard; never change the audio mapping.
+function segmentText(v, key, parayana, practice, style, edition) {
+  const full = v.full || "—";
+  if (parayana) return edition[v.id]?.[style] || full;
+  if (key === "full") return full;
+  const t = practice ? (v.practice || v.text || {}) : (v.text || {});
+  const keys = key === "p12" ? ["p1", "p2"] : key === "p34" ? ["p3", "p4"] : [key];
+  return keys.map(k => t[k] || v.text?.[k] || "").filter(Boolean).join(" ") || full;
+}
+
 async function renderVerseText(v) {
+  const generation = ++displayGeneration;
   const script = scriptSelect?.value || "Devanagari";
-
+  const style = $("parayanaStyle")?.value || "easy";
+  const text = segmentText(v, displaySegment, displayParayana, usePractice?.checked, style, readingEdition);
+  let shown = text;
+  try { shown = await translit(text, script); } catch (e) { console.warn("Transliteration unavailable", e); }
+  if (generation !== displayGeneration || v !== current) return;
   meterBox.textContent = v.meter || "—";
-  fullLine.textContent = await translit(v.full || "—", script);
-
-  const baseText = v.text || {};
-  const prText = v.practice || baseText;
-  const t = usePractice?.checked ? prText : baseText;
-
-  // set all 4 lines first
-  pada1.textContent = await translit(t.p1 || "", script);
-  pada2.textContent = await translit(t.p2 || "", script);
-  pada3.textContent = await translit(t.p3 || "", script);
-  pada4.textContent = await translit(t.p4 || "", script);
-
-  // then hide empty ones
-  function toggleEmpty(el) {
-    const empty = !el.textContent || !el.textContent.trim();
-    el.classList.toggle("is-empty", empty);
-  }
-
-  toggleEmpty(pada1);
-  toggleEmpty(pada2);
-  toggleEmpty(pada3);
-  toggleEmpty(pada4);
-
+  fullLine.textContent = shown;
+  $("segmentLabel").textContent = displayParayana ? "सम्पूर्णपारायणम् · " + (v.title || v.id) : ({p1:"पादः १",p2:"पादः २",p3:"पादः ३",p4:"पादः ४",p12:"पूर्वार्धः",p34:"उत्तरार्धः",full:"श्लोकः"}[displaySegment] || "श्लोकः");
   arthaSa.textContent = v.gloss?.sa || "";
   meaningEn.textContent = v.gloss?.en || "";
+}
+
+async function showSegment(key, parayana = false) {
+  displaySegment = key;
+  displayParayana = parayana;
+  document.body.classList.toggle("parayana-playing", parayana);
+  if (current) await renderVerseText(current);
+}
+
+async function playSegment(key, parayana = false, token = runGeneration) {
+  const v = current;
+  const src = audioFor(key);
+  if (!src) return false;
+  await showSegment(key, parayana);
+  if (token !== runGeneration || v !== current) return false;
+  return playSrc(src);
 }
 
 function populateVerseDropdown() {
@@ -435,6 +449,7 @@ function selectVerseById(id) {
 
 // ---------------- Verse load ----------------
 async function loadVerse(v) {
+  if (current !== v) displaySegment = "full";
   current = v;
  const a = current.audio || {};
 const hasSingles = !!(a.p1 || a.p2 || a.p3 || a.p4);
@@ -485,7 +500,7 @@ async function runPracticeForVerse(v, token, parayana) {
     if (!active()) return;
     const src = audioFor(key);
     if (!src) return;
-    const ok = await playSrc(src);
+    const ok = await playSegment(key, parayana, token);
     if (!ok && active()) throw new Error(`Audio unavailable: ${v.title || v.id} (${key})`);
   };
   if (parayana) {
@@ -519,6 +534,9 @@ async function startPracticeRun(parayana = false) {
   if (!ids.length) { setStatus("No matching verses in practice set."); return; }
   const token = ++runGeneration;
   stopRequested = false;
+  displayParayana = parayana === true;
+  displaySegment = "full";
+  document.body.classList.toggle("parayana-playing", displayParayana);
   setRunControls(true);
   let result = "Done.";
   try {
@@ -536,6 +554,7 @@ async function startPracticeRun(parayana = false) {
   finally {
     if (token === runGeneration) {
       setRunControls(false);
+      await showSegment("full");
       if (current) await loadVerse(current);
       if (token === runGeneration) setStatus(result);
     }
@@ -549,6 +568,7 @@ function stopPracticeRun() {
   player.pause();
   player.currentTime = 0;
   setRunControls(false);
+  showSegment("full");
   if (current) loadVerse(current).then(() => { if (token === runGeneration) setStatus("Stopped."); });
 }
 
@@ -805,7 +825,7 @@ async function compareABPlay() {
   const url = URL.createObjectURL(blob);
   try {
     setCompareStatus(`A→B compare: ${take.toUpperCase()} (Reference → Mine)`);
-    await playSrc(refSrc);
+    await playSegment(take);
     await playWith(minePlayer, url);
     setCompareStatus("Ready.");
   } finally {
@@ -839,6 +859,14 @@ async function loadStotra(stotraId) {
   if (!entry) throw new Error(`Unknown stotra id: ${stotraId}`);
 
 stotra = await fetchJSON(entry.path);
+readingEdition = {};
+if (stotra.id === "vishnu-sahasranama") {
+  try { readingEdition = await fetchJSON("stotras/vishnu-sahasranama/data/reading-edition.json"); }
+  catch (e) { console.warn("Reading edition unavailable; using canonical verse text", e); }
+}
+ displaySegment = "full";
+ displayParayana = false;
+ document.body.classList.remove("parayana-playing");
 
 let rawVerses = await fetchJSON(stotra.versesPath);
 
@@ -968,6 +996,7 @@ await loadStotra(initial);
   repFull.addEventListener("input", () => { updateBadges(); updateTotalPlaysForRun(); });
   speed.addEventListener("input", () => { updateBadges(); setPlaybackRate(); });
 
+  $("parayanaStyle")?.addEventListener("change", () => { if (current && displayParayana) renderVerseText(current); });
   usePractice.addEventListener("change", () => { if (current) loadVerse(current); });
 
   startBtn.addEventListener("click", () => startPracticeRun(false));
@@ -981,13 +1010,13 @@ await loadStotra(initial);
   });
   stopBtn.addEventListener("click", stopPracticeRun);
 
-  playP1.addEventListener("click", async () => await playSrc(audioFor("p1")));
-  playP2.addEventListener("click", async () => await playSrc(audioFor("p2")));
-  playP3.addEventListener("click", async () => await playSrc(audioFor("p3")));
-  playP4.addEventListener("click", async () => await playSrc(audioFor("p4")));
-  playP12.addEventListener("click", async () => await playSrc(audioFor("p12")));
-  playP34.addEventListener("click", async () => await playSrc(audioFor("p34")));
-  playFull.addEventListener("click", async () => await playSrc(audioFor("full")));
+  playP1.addEventListener("click", async () => await playSegment("p1"));
+  playP2.addEventListener("click", async () => await playSegment("p2"));
+  playP3.addEventListener("click", async () => await playSegment("p3"));
+  playP4.addEventListener("click", async () => await playSegment("p4"));
+  playP12.addEventListener("click", async () => await playSegment("p12"));
+  playP34.addEventListener("click", async () => await playSegment("p34"));
+  playFull.addEventListener("click", async () => await playSegment("full"));
 
   if (compareEnabled) {
     stopMine.disabled = true;

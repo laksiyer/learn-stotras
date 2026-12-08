@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Learn Stotras — अभ्यास उपकरणम्</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261208-adaptive1" />
 </head>
 
 <body>
@@ -145,6 +145,10 @@
         <button id="startBtn" class="btn primary">Start Practice</button>
         <button id="stopBtn" class="btn">Stop</button>
       </div>
+      <div class="controlBlock">
+        <label class="miniLabel" for="parayanaStyle">Pārāyaṇam text (VS)</label>
+        <select id="parayanaStyle" class="select"><option value="easy">सुलभपाठः</option><option value="traditional">परम्परागतपाठः</option></select>
+      </div>
       <div class="actions">
         <button id="parayanaBtn" class="btn">सम्पूर्णपारायणम् / Play all once</button>
       </div>
@@ -152,9 +156,10 @@
 
     <!-- RIGHT PANEL -->
     <section class="panel right">
+      <div class="segmentLabel" id="segmentLabel">श्लोकः</div>
       <div class="line fullLine" id="fullLine">—</div>
 
-      <div class="padas">
+      <div class="padas" hidden>
         <div class="line pada" id="pada1"></div>
         <div class="line pada" id="pada2"></div>
         <div class="line pada" id="pada3"></div>
@@ -214,7 +219,7 @@
     </section>
   </main>
 
-  <script src="app.js?v=20261208-playback1"></script>
+  <script src="app.js?v=20261208-adaptive1"></script>
 
   <footer class="footer">
     Created by Samskritabharati, USA
